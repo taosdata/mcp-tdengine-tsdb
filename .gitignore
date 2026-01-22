@@ -1,0 +1,12 @@
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+mcp-tdengine-tsdb
+
+*.test
+vendor
+/.idea/
+
+*.out
