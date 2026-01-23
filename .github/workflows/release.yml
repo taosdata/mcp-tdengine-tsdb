@@ -1,6 +1,9 @@
 name: release
 
-on: [push]
+on:
+  push:
+    tags:
+      - 'v*'
 
 jobs:
   build_macos:
@@ -165,8 +168,8 @@ jobs:
             macos-binaries/mcp-tdengine-tsdb-macos-x64
             macos-binaries/mcp-tdengine-tsdb-macos-arm64
           preserve_order: true
-          tag_name: 'test-release'
-          draft: true
+#          tag_name: 'test-release'
+#          draft: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
