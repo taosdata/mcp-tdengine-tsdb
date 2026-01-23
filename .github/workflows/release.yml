@@ -47,34 +47,42 @@ jobs:
       - name: Check runnable binaries
         run: |
           ls -al release/mcp-tdengine-tsdb-macos-*
-      - name: sign binaries
-        env:
-          TEAMID: ${{ secrets.TEAMID }}
+
+      - name: Sign binaries
         run: |
-          codesign --keychain $KEYCHAIN_PATH --force --options runtime --sign "Developer ID Application: Beijing Taosi Data Technology Co.,Ltd ($TEAMID)" release/mcp-tdengine-tsdb-macos-x64
-          codesign --keychain $KEYCHAIN_PATH --force --options runtime --sign "Developer ID Application: Beijing Taosi Data Technology Co.,Ltd ($TEAMID)" release/mcp-tdengine-tsdb-macos-arm64
+          for arch in x64 arm64; do
+            codesign \
+              --keychain "$KEYCHAIN_PATH" \
+              --force \
+              --options runtime \
+              --sign "Developer ID Application: Beijing Taosi Data Technology Co.,Ltd (${{ secrets.TEAMID }})" \
+              release/mcp-tdengine-tsdb-macos-$arch
+          done
+
       - name: Verify signatures
         run: |
-          codesign --verify --deep --strict --verbose=2 release/mcp-tdengine-tsdb-macos-x64
-          codesign --verify --deep --strict --verbose=2 release/mcp-tdengine-tsdb-macos-arm64
+          for arch in x64 arm64; do
+            codesign --verify --deep --strict --verbose=2 \
+              release/mcp-tdengine-tsdb-macos-$arch
+          done
+
       - name: Notarize binaries
-        env:
-          APPLEID: ${{ secrets.APPID }}
-          APPLEID_PASSWORD: ${{ secrets.APP_SECRET }}
-          TEAMID: ${{ secrets.TEAMID }}
         run: |
-          zip -j release/mcp-tdengine-tsdb-macos-x64.zip release/mcp-tdengine-tsdb-macos-x64
-          zip -j release/mcp-tdengine-tsdb-macos-arm64.zip release/mcp-tdengine-tsdb-macos-arm64
-          xcrun notarytool submit release/mcp-tdengine-tsdb-macos-x64.zip \
-                    --apple-id "${{ secrets.APPID }}" \
-                    --password "${{ secrets.APP_SECRET }}" \
-                    --team-id "${{ secrets.TEAMID }}" \
-                    --wait
-          xcrun notarytool submit release/mcp-tdengine-tsdb-macos-arm64.zip \
-                    --apple-id "${{ secrets.APPID }}" \
-                    --password "${{ secrets.APP_SECRET }}" \
-                    --team-id "${{ secrets.TEAMID }}" \
-                    --wait
+          for arch in x64 arm64; do
+            BIN=release/mcp-tdengine-tsdb-macos-$arch
+            ZIP=$BIN.zip
+
+            zip -j "$ZIP" "$BIN"
+
+            xcrun notarytool submit "$ZIP" \
+              --apple-id "${{ secrets.APPID }}" \
+              --password "${{ secrets.APP_SECRET }}" \
+              --team-id "${{ secrets.TEAMID }}" \
+              --wait
+
+            xcrun stapler staple "$ZIP"
+            xcrun stapler validate "$ZIP"
+          done
       - name: Upload macOS binaries as artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -142,11 +150,11 @@ jobs:
 #        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            mcp-tdengine-tsdb-windows-x64.zip
-            mcp-tdengine-tsdb-linux-x64.zip
-            mcp-tdengine-tsdb-linux-arm64.zip
-            mcp-tdengine-tsdb-macos-x64.zip
-            mcp-tdengine-tsdb-macos-arm64.zip
+            linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.zip
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-x64.zip
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64.zip
+            macos-binaries/mcp-tdengine-tsdb-macos-x64.zip
+            macos-binaries/mcp-tdengine-tsdb-macos-arm64.zip
           preserve_order: true
           tag_name: 'test-release'
           draft: true
