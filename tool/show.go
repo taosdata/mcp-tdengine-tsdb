@@ -54,16 +54,12 @@ func RegisterTDengineShowTool(s *server.MCPServer) {
 	s.AddTool(showTool, handleShowTool)
 }
 
-func getStringBuilder() *strings.Builder {
-	return &strings.Builder{}
-}
-
 type ShowRule struct {
-	Description     string
-	RequiredParams  []string
-	OptionalParams  []string
-	RecommendedRows bool
-	GenerateSql     func(args map[string]any) (string, error)
+	Description    string
+	RequiredParams []string
+	OptionalParams []string
+	RequireMaxRows bool
+	GenerateSql    func(args map[string]any) (string, error)
 }
 
 var showRules = map[string]ShowRule{
@@ -123,7 +119,7 @@ var showRules = map[string]ShowRule{
 		GenerateSql: func(args map[string]any) (string, error) {
 			return generateShowTableSql(args, "TABLES")
 		},
-		RecommendedRows: true,
+		RequireMaxRows: true,
 	},
 	"VTABLES": {
 		Description:    "show all virtual tables. database optional, like_pattern optional",
@@ -131,7 +127,7 @@ var showRules = map[string]ShowRule{
 		GenerateSql: func(args map[string]any) (string, error) {
 			return generateShowTableSql(args, "VTABLES")
 		},
-		RecommendedRows: true,
+		RequireMaxRows: true,
 	},
 	"STABLES": {
 		Description:    "show all super tables. database optional, like_pattern optional",
@@ -139,7 +135,7 @@ var showRules = map[string]ShowRule{
 		GenerateSql: func(args map[string]any) (string, error) {
 			return generateShowTableSql(args, "STABLES")
 		},
-		RecommendedRows: true,
+		RequireMaxRows: true,
 	},
 
 	"VGROUPS": {
@@ -211,8 +207,8 @@ var showRules = map[string]ShowRule{
 		Description: "show client apps",
 	},
 	"CONNECTIONS": {
-		Description:     "show all connections",
-		RecommendedRows: true,
+		Description:    "show all connections",
+		RequireMaxRows: true,
 	},
 
 	"GRANTS": {
@@ -293,8 +289,8 @@ var showRules = map[string]ShowRule{
 		Description: "show encryption status",
 	},
 	"QUERIES": {
-		Description:     "show running queries",
-		RecommendedRows: true,
+		Description:    "show running queries",
+		RequireMaxRows: true,
 	},
 	"SCORES": {
 		Description: "show system scores",
@@ -798,7 +794,7 @@ func generateShowToolRowsParamOption(
 ) mcp.ToolOption {
 	var recommendedIn []string
 	for meta, rule := range showRules {
-		if rule.RecommendedRows {
+		if rule.RequireMaxRows {
 			recommendedIn = append(recommendedIn, meta)
 		}
 	}
@@ -877,7 +873,7 @@ func handleShowTool(_ context.Context, request mcp.CallToolRequest) (*mcp.CallTo
 	}
 	maxrows := -1
 	var err error
-	if showRule.RecommendedRows {
+	if showRule.RequireMaxRows {
 		maxrows, err = request.RequireInt(MaxRowsParamName)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil

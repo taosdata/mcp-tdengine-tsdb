@@ -46,7 +46,7 @@ func InitDB(conf *config.Config) {
 func Start() {
 	conf, err := config.InitConfig()
 	if err != nil {
-		panic(err)
+		log.Fatalf("failed to initialize config: %v", err)
 	}
 	InitDB(conf)
 	s := CreateServer(conf)

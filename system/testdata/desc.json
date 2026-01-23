@@ -17,15 +17,15 @@
             "desc": "Current reading in amperes.",
             "unit": "A"
           },
-            {
-                "name": "voltage",
-                "desc": "Voltage reading in volts.",
-                "unit": "V"
-            },
-            {
-              "name": "phase",
-                "desc": "Phase of the electrical system.",
-            }
+          {
+            "name": "voltage",
+            "desc": "Voltage reading in volts.",
+            "unit": "V"
+          },
+          {
+            "name": "phase",
+            "desc": "Phase of the electrical system."
+          }
         ],
         "tags": [
           {
