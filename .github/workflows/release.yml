@@ -143,7 +143,16 @@ jobs:
 
       - name: Check release files
         run: |
-          ls -la
+          ls -la linux-windows-binaries
+          ls -la macos-binaries
+
+      - name: Add execute permission
+        run: |
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-linux-x64
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64
+          chmod +x macos-binaries/mcp-tdengine-tsdb-macos-x64
+          chmod +x macos-binaries/mcp-tdengine-tsdb-macos-arm64
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.exe
 
       - name: Release
         uses: softprops/action-gh-release@v2
