@@ -74,22 +74,25 @@ jobs:
 
             zip -j "$ZIP" "$BIN"
 
-            xcrun notarytool submit "$ZIP" \
+            NOTARY_OUTPUT=$(xcrun notarytool submit "$ZIP" \
               --apple-id "${{ secrets.APPID }}" \
               --password "${{ secrets.APP_SECRET }}" \
               --team-id "${{ secrets.TEAMID }}" \
-              --wait
-
-            xcrun stapler staple "$ZIP"
-            xcrun stapler validate "$ZIP"
+              --wait  2>&1)
+            echo "$NOTARY_OUTPUT"
+            if ! echo "$NOTARY_OUTPUT" | grep -q "status: Accepted"; then
+              echo "::error::Notarization failed or not accepted for $arch"
+              echo "$NOTARY_OUTPUT"
+              exit 1
+            fi
           done
       - name: Upload macOS binaries as artifacts
         uses: actions/upload-artifact@v6
         with:
           name: macos-binaries
           path: |
-            release/mcp-tdengine-tsdb-macos-x64.zip
-            release/mcp-tdengine-tsdb-macos-arm64.zip
+            release/mcp-tdengine-tsdb-macos-x64
+            release/mcp-tdengine-tsdb-macos-arm64
           retention-days: 1
 
 
@@ -108,26 +111,23 @@ jobs:
       - name: Build Windows binary
         run: |
           GOOS=windows GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-windows-x64.exe
-          zip -j release/mcp-tdengine-tsdb-windows-x64.zip release/mcp-tdengine-tsdb-windows-x64.exe
 
       - name: Build Linux binary
         run: |
           GOOS=linux GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-linux-x64
-          zip -j release/mcp-tdengine-tsdb-linux-x64.zip release/mcp-tdengine-tsdb-linux-x64
 
       - name: Build Linux ARM binary
         run: |
           GOOS=linux GOARCH=arm64 go build -o release/mcp-tdengine-tsdb-linux-arm64
-          zip -j release/mcp-tdengine-tsdb-linux-arm64.zip release/mcp-tdengine-tsdb-linux-arm64
 
       - name: Upload Linux/Windows binaries as artifacts
         uses: actions/upload-artifact@v6
         with:
           name: linux-windows-binaries
           path: |
-            release/mcp-tdengine-tsdb-windows-x64.zip
-            release/mcp-tdengine-tsdb-linux-x64.zip
-            release/mcp-tdengine-tsdb-linux-arm64.zip
+            release/mcp-tdengine-tsdb-windows-x64.exe
+            release/mcp-tdengine-tsdb-linux-x64
+            release/mcp-tdengine-tsdb-linux-arm64
           retention-days: 1
 
   create_release:
@@ -150,11 +150,11 @@ jobs:
 #        if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.zip
-            linux-windows-binaries/mcp-tdengine-tsdb-linux-x64.zip
-            linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64.zip
-            macos-binaries/mcp-tdengine-tsdb-macos-x64.zip
-            macos-binaries/mcp-tdengine-tsdb-macos-arm64.zip
+            linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.exe
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-x64
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64
+            macos-binaries/mcp-tdengine-tsdb-macos-x64
+            macos-binaries/mcp-tdengine-tsdb-macos-arm64
           preserve_order: true
           tag_name: 'test-release'
           draft: true
