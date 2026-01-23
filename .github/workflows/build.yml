@@ -75,7 +75,7 @@ jobs:
           
       - name: Build
         run: |
-          GOOS=windows GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-x64.exe
+          GOOS=windows GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-windows-x64.exe
           GOOS=linux GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-linux-x64
           GOOS=linux GOARCH=arm64 go build -o release/mcp-tdengine-tsdb-linux-arm64
           GOOS=darwin GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-macos-x64
