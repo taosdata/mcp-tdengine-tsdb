@@ -1,0 +1,43 @@
+[
+  {
+    "db": "test",
+    "desc": "This is a test database.",
+    "stables": [
+      {
+        "name": "meters",
+        "desc": "Table for storing meter readings.",
+        "cols": [
+          {
+            "name": "ts",
+            "desc": "Timestamp of the meter reading.",
+            "unit": "ms"
+          },
+          {
+            "name": "current",
+            "desc": "Current reading in amperes.",
+            "unit": "A"
+          },
+          {
+            "name": "voltage",
+            "desc": "Voltage reading in volts.",
+            "unit": "V"
+          },
+          {
+            "name": "phase",
+            "desc": "Phase of the electrical system."
+          }
+        ],
+        "tags": [
+          {
+            "name": "groupid",
+            "desc": "Identifier for the group."
+          },
+          {
+            "name": "location",
+            "desc": "Location of the meter."
+          }
+        ]
+      }
+    ]
+  }
+]

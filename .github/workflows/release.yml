@@ -1,0 +1,175 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build_macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+          cache-dependency-path: go.sum
+      - name: Install the Apple certificate and provisioning profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          # create variables
+          CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
+          PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          # import certificate
+          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
+
+          # create temporary keychain
+          security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+
+          # import certificate to keychain
+          security import $CERTIFICATE_PATH -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security list-keychain -d user -s $KEYCHAIN_PATH
+
+      - name: Build MacOS binary
+        run: |
+          GOOS=darwin GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-macos-x64
+
+      - name: Build MacOS ARM binary
+        run: |
+          GOOS=darwin GOARCH=arm64 go build -o release/mcp-tdengine-tsdb-macos-arm64
+      - name: Check runnable binaries
+        run: |
+          ls -al release/mcp-tdengine-tsdb-macos-*
+
+      - name: Sign binaries
+        run: |
+          for arch in x64 arm64; do
+            codesign \
+              --keychain "$KEYCHAIN_PATH" \
+              --force \
+              --options runtime \
+              --sign "Developer ID Application: Beijing Taosi Data Technology Co.,Ltd (${{ secrets.TEAMID }})" \
+              release/mcp-tdengine-tsdb-macos-$arch
+          done
+
+      - name: Verify signatures
+        run: |
+          for arch in x64 arm64; do
+            codesign --verify --deep --strict --verbose=2 \
+              release/mcp-tdengine-tsdb-macos-$arch
+          done
+
+      - name: Notarize binaries
+        run: |
+          for arch in x64 arm64; do
+            BIN=release/mcp-tdengine-tsdb-macos-$arch
+            ZIP=$BIN.zip
+
+            zip -j "$ZIP" "$BIN"
+
+            NOTARY_OUTPUT=$(xcrun notarytool submit "$ZIP" \
+              --apple-id "${{ secrets.APPID }}" \
+              --password "${{ secrets.APP_SECRET }}" \
+              --team-id "${{ secrets.TEAMID }}" \
+              --wait  2>&1)
+            echo "$NOTARY_OUTPUT"
+            if ! echo "$NOTARY_OUTPUT" | grep -q "status: Accepted"; then
+              echo "::error::Notarization failed or not accepted for $arch"
+              echo "$NOTARY_OUTPUT"
+              exit 1
+            fi
+          done
+      - name: Upload macOS binaries as artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-binaries
+          path: |
+            release/mcp-tdengine-tsdb-macos-x64
+            release/mcp-tdengine-tsdb-macos-arm64
+          retention-days: 1
+
+
+  build_linux_windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+          cache-dependency-path: go.sum
+
+      - name: Build Windows binary
+        run: |
+          GOOS=windows GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-windows-x64.exe
+
+      - name: Build Linux binary
+        run: |
+          GOOS=linux GOARCH=amd64 go build -o release/mcp-tdengine-tsdb-linux-x64
+
+      - name: Build Linux ARM binary
+        run: |
+          GOOS=linux GOARCH=arm64 go build -o release/mcp-tdengine-tsdb-linux-arm64
+
+      - name: Upload Linux/Windows binaries as artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-windows-binaries
+          path: |
+            release/mcp-tdengine-tsdb-windows-x64.exe
+            release/mcp-tdengine-tsdb-linux-x64
+            release/mcp-tdengine-tsdb-linux-arm64
+          retention-days: 1
+
+  create_release:
+    runs-on: ubuntu-latest
+    needs: [build_macos, build_linux_windows]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+
+      - name: Check release files
+        run: |
+          ls -la linux-windows-binaries
+          ls -la macos-binaries
+
+      - name: Add execute permission
+        run: |
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-linux-x64
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64
+          chmod +x macos-binaries/mcp-tdengine-tsdb-macos-x64
+          chmod +x macos-binaries/mcp-tdengine-tsdb-macos-arm64
+          chmod +x linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.exe
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+#        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            linux-windows-binaries/mcp-tdengine-tsdb-windows-x64.exe
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-x64
+            linux-windows-binaries/mcp-tdengine-tsdb-linux-arm64
+            macos-binaries/mcp-tdengine-tsdb-macos-x64
+            macos-binaries/mcp-tdengine-tsdb-macos-arm64
+          preserve_order: true
+#          tag_name: 'test-release'
+#          draft: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
